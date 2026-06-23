@@ -1,70 +1,148 @@
-# Getting Started with Create React App
+# 💈 Barbershop Booking System
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![Firebase](https://img.shields.io/badge/Firebase-12-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
+![React Router](https://img.shields.io/badge/React_Router-7-CA4245?style=for-the-badge&logo=reactrouter&logoColor=white)
+![Leaflet](https://img.shields.io/badge/Leaflet-Maps-199900?style=for-the-badge&logo=leaflet&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
+![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
+![Status](https://img.shields.io/badge/Status-Academic_Project-lightgrey?style=for-the-badge)
 
-## Available Scripts
+A web application that allows customers to browse barbershop services and book appointments online. Built with React and powered by Firebase for real-time data storage and authentication, the app also integrates an interactive map and PDF receipt generation.
 
-In the project directory, you can run:
+---
 
-### `npm start`
+## 📋 Table of Contents
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+- [About the Project](#about-the-project)
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [What I Learned](#what-i-learned)
+- [Future Improvements](#future-improvements)
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+---
 
-### `npm test`
+## About the Project
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+This project simulates a booking platform for a barbershop business. Customers can view services, select a time slot, and submit a booking — with all data stored via Firebase Firestore. The app uses React Router for client-side navigation, Leaflet to display the barbershop's location on a map, and jsPDF to generate a downloadable booking receipt.
 
-### `npm run build`
+> 🎯 Built as a portfolio project to practise React, Firebase integration, and building a multi-feature web application end-to-end.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+---
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## ✨ Features
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+- 📅 Appointment booking — select a service, date, and time slot
+- 🔥 Firebase Firestore — real-time data storage for bookings
+- 🔐 Firebase Authentication — user sign-up and login
+- 🗺️ Interactive map — Leaflet-powered location display
+- 📄 PDF receipts — downloadable booking confirmation via jsPDF
+- 🔀 Client-side routing — multi-page navigation with React Router DOM
+- 📱 Responsive design — mobile-friendly CSS layout
 
-### `npm run eject`
+---
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+## 🛠️ Tech Stack
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+| Category       | Technology                        |
+|----------------|-----------------------------------|
+| Frontend       | React 19, JavaScript (ES6+), CSS3 |
+| Routing        | React Router DOM v7               |
+| Backend/DB     | Firebase (Firestore, Auth)        |
+| Maps           | Leaflet, React-Leaflet            |
+| PDF Generation | jsPDF                             |
+| Testing        | React Testing Library, Jest       |
+| Tooling        | Create React App, npm             |
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+---
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+## 📁 Project Structure
 
-## Learn More
+```
+barbershop-booking-system/
+├── public/
+│   └── index.html
+├── src/
+│   ├── components/      # Reusable UI components
+│   ├── pages/           # Route-level page components
+│   ├── firebase/        # Firebase config and initialisation
+│   ├── App.js           # Root component with routing
+│   └── index.js         # App entry point
+├── .gitignore
+├── package.json
+└── README.md
+```
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+---
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+## 🚀 Getting Started
 
-### Code Splitting
+### Prerequisites
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+- [Node.js](https://nodejs.org/) (v16 or higher)
+- npm
 
-### Analyzing the Bundle Size
+### Installation
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/BafanaCode/barbershop-booking-system.git
+   cd barbershop-booking-system
+   ```
 
-### Making a Progressive Web App
+2. **Install dependencies**
+   ```bash
+   npm install
+   ```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+3. **Add Firebase credentials**
 
-### Advanced Configuration
+   Create a `.env` file in the project root:
+   ```env
+   REACT_APP_FIREBASE_API_KEY=your_api_key
+   REACT_APP_FIREBASE_AUTH_DOMAIN=your_auth_domain
+   REACT_APP_FIREBASE_PROJECT_ID=your_project_id
+   REACT_APP_FIREBASE_STORAGE_BUCKET=your_storage_bucket
+   REACT_APP_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+   REACT_APP_FIREBASE_APP_ID=your_app_id
+   ```
+   > ⚠️ Never commit your `.env` file — it is already in `.gitignore`.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+4. **Start the development server**
+   ```bash
+   npm start
+   ```
+   Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### Deployment
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+## 📚 What I Learned
 
-### `npm run build` fails to minify
+- Building and composing reusable React components
+- Reading and writing real-time data with Firebase Firestore
+- Implementing user authentication with Firebase Auth
+- Setting up multi-page navigation with React Router DOM
+- Integrating third-party libraries — interactive maps (Leaflet) and PDF generation (jsPDF)
+- Managing form state, user session state, and async data fetching in React
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+---
+
+## 🔮 Future Improvements
+
+- [ ] Add an admin dashboard for barbers to manage and confirm bookings
+- [ ] Send email confirmation notifications after a booking is made
+- [ ] Add a calendar view showing available time slots
+- [ ] Integrate payment processing (e.g. PayFast for South African users)
+- [ ] Deploy to Firebase Hosting
+
+---
+
+## 👨‍💻 Author
+
+**Luyanda Nhlapho**
+📍 Kimberley, South Africa
+🎓 Advanced Diploma in ICT – Sol Plaatje University
+
+[![GitHub](https://img.shields.io/badge/GitHub-BafanaCode-181717?style=flat-square&logo=github)](https://github.com/BafanaCode)
