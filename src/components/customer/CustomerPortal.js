@@ -1,5 +1,5 @@
 // src/components/customer/CustomerPortal.js
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Calendar,
@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { logout } from "../../utils/auth";
 import { Icon, Logo, ThemeToggle } from "../ui";
-import StoreLocator from "../StoreLocator";
 import Overview from "./Overview";
 import Booking from "./Booking";
 import MyAppointments from "./MyAppointments";
@@ -23,6 +22,8 @@ import Shop from "./Shop";
 import ReviewsView from "./ReviewsView";
 import Profile from "./Profile";
 import CallbackRequest from "./CallbackRequest";
+
+const StoreLocator = lazy(() => import("../StoreLocator"));
 
 const TABS = [
   { id: "overview", label: "Overview", icon: HomeIcon },
@@ -120,7 +121,11 @@ export default function CustomerPortal() {
         {tab === "callback" && <CallbackRequest />}
       </main>
 
-      {showLocator && <StoreLocator onClose={() => setShowLocator(false)} />}
+      {showLocator && (
+        <Suspense fallback={null}>
+          <StoreLocator onClose={() => setShowLocator(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

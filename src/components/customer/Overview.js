@@ -63,7 +63,7 @@ export default function Overview({ onNavigate, onOpenLocator }) {
     <div className="stack">
       <PageHeader
         title={`Welcome back, ${firstName}`}
-        subtitle="Manage your upcoming chair time, receipts, and shop orders."
+        subtitle="View your next appointment, receipts, and shop orders."
         actions={
           <Button
             variant="primary"
@@ -112,7 +112,7 @@ export default function Overview({ onNavigate, onOpenLocator }) {
           <EmptyState
             icon={Calendar}
             title="No upcoming appointments"
-            children="Reserve your next cut, shave, or beard trim in under a minute."
+            children="Book your next cut, shave, or beard trim."
             action={
               <Button variant="primary" onClick={() => onNavigate("book")}>
                 Book an appointment

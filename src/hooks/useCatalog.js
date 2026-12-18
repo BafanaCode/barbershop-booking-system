@@ -7,6 +7,23 @@ import { normalizeKey, parseDurationMinutes } from "../utils/bookingUtils";
 import { parseAmount } from "../utils/currency";
 import { serviceImage } from "../utils/images";
 
+const CACHE_TTL_MS = 60 * 1000;
+const cache = {
+  services: null,
+  barbers: null,
+  reviews: null,
+};
+
+export function invalidateCatalogCache() {
+  cache.services = null;
+  cache.barbers = null;
+  cache.reviews = null;
+}
+
+function isFresh(entry) {
+  return Boolean(entry && Date.now() - entry.ts < CACHE_TTL_MS);
+}
+
 function toService(raw, id) {
   return {
     id: id || normalizeKey(raw.name),
@@ -40,8 +57,14 @@ export function mergeServices(firestoreDocs, { includeInactive = false } = {}) {
 }
 
 export function useServices() {
-  const [state, setState] = useState({ services: [], loading: true, error: "" });
+  const [state, setState] = useState(() =>
+    isFresh(cache.services)
+      ? { services: cache.services.data, loading: false, error: "" }
+      : { services: [], loading: true, error: "" }
+  );
+
   useEffect(() => {
+    if (isFresh(cache.services)) return undefined;
     let alive = true;
     (async () => {
       let docs = [];
@@ -51,23 +74,30 @@ export function useServices() {
           const snap = await getDocs(collection(db, "services"));
           docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         } catch (e) {
-          error = "Live service prices could not be loaded.";
+          error = "Could not load live service prices.";
         }
       }
-      if (alive) {
-        setState({ services: mergeServices(docs), loading: false, error });
-      }
+      const merged = mergeServices(docs);
+      if (!error) cache.services = { data: merged, ts: Date.now() };
+      if (alive) setState({ services: merged, loading: false, error });
     })();
     return () => {
       alive = false;
     };
   }, []);
+
   return state;
 }
 
 export function useBarbers() {
-  const [state, setState] = useState({ barbers: [], loading: true, error: "" });
+  const [state, setState] = useState(() =>
+    isFresh(cache.barbers)
+      ? { barbers: cache.barbers.data, loading: false, error: "" }
+      : { barbers: [], loading: true, error: "" }
+  );
+
   useEffect(() => {
+    if (isFresh(cache.barbers)) return undefined;
     let alive = true;
     (async () => {
       if (!isFirebaseAvailable || !db) {
@@ -94,10 +124,11 @@ export function useBarbers() {
             };
           })
           .filter((b) => b.name && b.active !== false);
+        cache.barbers = { data: barbers, ts: Date.now() };
         if (alive) setState({ barbers, loading: false, error: "" });
       } catch (e) {
         if (alive) {
-          setState({ barbers: [], loading: false, error: "Barber list could not be loaded." });
+          setState({ barbers: [], loading: false, error: "Could not load barbers." });
         }
       }
     })();
@@ -105,6 +136,7 @@ export function useBarbers() {
       alive = false;
     };
   }, []);
+
   return state;
 }
 
@@ -127,8 +159,14 @@ export function mapReview(d) {
 }
 
 export function useReviews() {
-  const [state, setState] = useState({ reviews: [], loading: true });
+  const [state, setState] = useState(() =>
+    isFresh(cache.reviews)
+      ? { reviews: cache.reviews.data, loading: false }
+      : { reviews: [], loading: true }
+  );
+
   useEffect(() => {
+    if (isFresh(cache.reviews)) return undefined;
     let alive = true;
     (async () => {
       if (!isFirebaseAvailable || !db) {
@@ -140,6 +178,7 @@ export function useReviews() {
         const reviews = snap.docs
           .map((d) => mapReview({ id: d.id, ...d.data() }))
           .sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0));
+        cache.reviews = { data: reviews, ts: Date.now() };
         if (alive) setState({ reviews, loading: false });
       } catch (e) {
         if (alive) setState({ reviews: [], loading: false });
@@ -149,5 +188,6 @@ export function useReviews() {
       alive = false;
     };
   }, []);
+
   return state;
 }

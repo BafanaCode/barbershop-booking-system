@@ -110,19 +110,19 @@ export default function PublicHome() {
       </header>
 
       <section className="hero">
-        <img
-          src={IMAGES.hero}
-          alt="BarberZ barbershop interior with leather chairs and warm lighting"
-          className="hero__img"
-        />
+          <img
+            src={IMAGES.hero}
+            alt="BarberZ barbershop interior with leather chairs and warm lighting"
+            className="hero__img"
+            loading="eager"
+          />
         <div className="container hero__in">
           <span className="eyebrow eyebrow--light">
             Lawson Street, Kimberley
           </span>
-          <h1>Sharp Cuts, Hot Towels &amp; Unhurried Craft.</h1>
+          <h1>Sharp cuts, beard trims, and hot towel shaves.</h1>
           <p>
-            Book your preferred barber online, see live time-slot availability,
-            and manage your appointments without calling ahead.
+            Choose your barber, check open time slots, and book your next visit online.
           </p>
           <div className="hero__cta">
             <LinkButton
@@ -163,41 +163,37 @@ export default function PublicHome() {
             />
           </div>
           <div>
-            <span className="eyebrow">The BarberZ Standard</span>
-            <h2>Traditional barbershop craft with clear online scheduling.</h2>
+            <span className="eyebrow">About the shop</span>
+            <h2>Classic barbering, booked online.</h2>
             <p>
-              Whether you are stopping in for a clean scissor cut, a beard trim,
-              or a hot towel shave, every appointment is booked directly with
-              the barber you choose.
+              Stop in for a clean cut, a beard trim, or a hot towel shave. Every
+              appointment is booked directly with the barber you choose.
             </p>
             <ul className="points">
               <li>
                 <Icon as={Scissors} size={18} />
                 <div>
-                  <strong>Dedicated barbers</strong>
+                  <strong>Choose your barber</strong>
                   <span>
-                    Pick your barber by specialty and experience before you
-                    arrive.
+                    Pick a barber by specialty and experience before you arrive.
                   </span>
                 </div>
               </li>
               <li>
                 <Icon as={Clock} size={18} />
                 <div>
-                  <strong>Clear pricing and durations</strong>
+                  <strong>Upfront prices and times</strong>
                   <span>
-                    Every service displays its South African Rand price and
-                    estimated time upfront.
+                    See the price and duration for every service before you book.
                   </span>
                 </div>
               </li>
               <li>
                 <Icon as={ShieldCheck} size={18} />
                 <div>
-                  <strong>Protected time slots</strong>
+                  <strong>Live slot availability</strong>
                   <span>
-                    Live availability prevents overlapping bookings for the same
-                    barber.
+                    Open times update as bookings are made so your slot is held for you.
                   </span>
                 </div>
               </li>
@@ -207,7 +203,7 @@ export default function PublicHome() {
               variant="dark"
               icon={ArrowRight}
             >
-              Reserve your chair
+              Book appointment
             </LinkButton>
           </div>
         </div>
@@ -221,8 +217,7 @@ export default function PublicHome() {
               <h2>Services &amp; Pricing</h2>
             </div>
             <p>
-              Transparent pricing in South African Rand. Select any service in
-              your customer portal to book.
+              Browse our services and book your next appointment.
             </p>
           </div>
 
@@ -263,8 +258,7 @@ export default function PublicHome() {
               <h2>Meet Our Barbers</h2>
             </div>
             <p>
-              Choose the barber whose craft fits your style when scheduling your
-              visit.
+              Pick your preferred barber when booking an appointment.
             </p>
           </div>
 

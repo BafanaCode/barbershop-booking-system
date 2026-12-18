@@ -188,7 +188,7 @@ export default function Shop() {
     <div className="stack">
       <PageHeader
         title="Grooming Shop"
-        subtitle="Reserve barber-approved grooming products for collection at the shop."
+        subtitle="Order grooming products to collect at the shop."
       />
 
       <Alert tone="error">{error}</Alert>
@@ -201,7 +201,7 @@ export default function Shop() {
               <EmptyState
                 icon={ShoppingBag}
                 title="No products available"
-                children="Check back soon for BarberZ grooming essentials."
+                children="No products are listed right now."
               />
             </div>
           ) : (

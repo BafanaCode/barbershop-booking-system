@@ -260,7 +260,7 @@ function SignInForm({ staff }) {
 
 export function Login() {
   return (
-    <AuthLayout quote="Your chair, your barber, your time.">
+    <AuthLayout quote="Sign in to manage your appointments.">
       <SignInForm staff={false} />
     </AuthLayout>
   );
@@ -268,7 +268,7 @@ export function Login() {
 
 export function StaffLogin() {
   return (
-    <AuthLayout quote="Welcome back to the shop floor.">
+    <AuthLayout quote="Barber and administrator sign in.">
       <SignInForm staff />
     </AuthLayout>
   );
@@ -366,7 +366,7 @@ export function Signup() {
   };
 
   return (
-    <AuthLayout quote="Join BarberZ and book in under a minute.">
+    <AuthLayout quote="Create an account to book your next visit.">
       <Link to="/" className="auth__back">
         <Icon as={ArrowLeft} size={16} /> Back to website
       </Link>

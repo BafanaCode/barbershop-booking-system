@@ -1,14 +1,15 @@
 // src/App.js
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { BrowserRouter as Router, Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import { homeForRole } from "./utils/auth";
 import { Spinner } from "./components/ui";
 import PublicHome from "./components/PublicHome";
 import { Login, Signup, StaffLogin } from "./components/auth/AuthPages";
-import CustomerPortal from "./components/customer/CustomerPortal";
-import BarberApp from "./components/barber/BarberApp";
-import AdminApp from "./components/admin/AdminApp";
+
+const CustomerPortal = lazy(() => import("./components/customer/CustomerPortal"));
+const BarberApp = lazy(() => import("./components/barber/BarberApp"));
+const AdminApp = lazy(() => import("./components/admin/AdminApp"));
 
 function RequireRole({ role: requiredRole, loginPath = "/login", children }) {
   const { loading, user, role } = useAuth();
@@ -39,7 +40,14 @@ function RequireRole({ role: requiredRole, loginPath = "/login", children }) {
 export default function App() {
   return (
     <Router>
-      <Routes>
+      <Suspense
+        fallback={
+          <div style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}>
+            <Spinner label="Loading" />
+          </div>
+        }
+      >
+        <Routes>
         <Route path="/" element={<PublicHome />} />
         <Route path="/login" element={<Login />} />
         <Route path="/staff" element={<StaffLogin />} />
@@ -81,7 +89,8 @@ export default function App() {
         />
 
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+        </Routes>
+      </Suspense>
     </Router>
   );
 }

@@ -178,7 +178,7 @@ describe("Route Guards & Role-Based Access", () => {
     expect(screen.getByText(/Verifying session/i)).toBeInTheDocument();
   });
 
-  test("authenticated customer cannot access /admin or /barber", () => {
+  test("authenticated customer cannot access /admin or /barber", async () => {
     const customerAuth = {
       loading: false,
       user: { uid: "cust-1", email: "c@example.com" },
@@ -189,14 +189,14 @@ describe("Route Guards & Role-Based Access", () => {
 
     renderAt("/admin", customerAuth);
     expect(screen.queryByText("ADMIN_DASHBOARD_PAGE")).not.toBeInTheDocument();
-    expect(screen.getByText("CUSTOMER_PORTAL_PAGE")).toBeInTheDocument();
+    expect(await screen.findByText("CUSTOMER_PORTAL_PAGE")).toBeInTheDocument();
 
     renderAt("/barber", customerAuth);
     expect(screen.queryByText("BARBER_DASHBOARD_PAGE")).not.toBeInTheDocument();
-    expect(screen.getByText("CUSTOMER_PORTAL_PAGE")).toBeInTheDocument();
+    expect(await screen.findByText("CUSTOMER_PORTAL_PAGE")).toBeInTheDocument();
   });
 
-  test("authenticated barber cannot access /admin", () => {
+  test("authenticated barber cannot access /admin", async () => {
     renderAt("/admin", {
       loading: false,
       user: { uid: "barb-1", email: "b@barberz.com" },
@@ -205,10 +205,10 @@ describe("Route Guards & Role-Based Access", () => {
       refresh: jest.fn(),
     });
     expect(screen.queryByText("ADMIN_DASHBOARD_PAGE")).not.toBeInTheDocument();
-    expect(screen.getByText("BARBER_DASHBOARD_PAGE")).toBeInTheDocument();
+    expect(await screen.findByText("BARBER_DASHBOARD_PAGE")).toBeInTheDocument();
   });
 
-  test("authenticated admin accesses /admin", () => {
+  test("authenticated admin accesses /admin", async () => {
     renderAt("/admin", {
       loading: false,
       user: { uid: "adm-1", email: "admin@barberz.com" },
@@ -216,11 +216,11 @@ describe("Route Guards & Role-Based Access", () => {
       profile: { role: "admin" },
       refresh: jest.fn(),
     });
-    expect(screen.getByText("ADMIN_DASHBOARD_PAGE")).toBeInTheDocument();
+    expect(await screen.findByText("ADMIN_DASHBOARD_PAGE")).toBeInTheDocument();
   });
 
-  test("switching authenticated UID resets mounted dashboard state", () => {
-    window.history.pushState({}, "", "/home");
+  test("switching authenticated UID resets mounted dashboard state", async () => {
+    global.history.pushState({}, "", "/home");
     mockUseAuth.mockReturnValue({
       loading: false,
       user: { uid: "cust-A" },
@@ -234,7 +234,7 @@ describe("Route Guards & Role-Based Access", () => {
         <App />
       </ThemeProvider>
     );
-    fireEvent.click(screen.getByText("Mutate:fresh"));
+    fireEvent.click(await screen.findByText("Mutate:fresh"));
     expect(screen.getByText("Mutate:mutated")).toBeInTheDocument();
 
     // Switch to a different customer UID
@@ -250,7 +250,7 @@ describe("Route Guards & Role-Based Access", () => {
         <App />
       </ThemeProvider>
     );
-    expect(screen.getByText("Mutate:fresh")).toBeInTheDocument();
+    expect(await screen.findByText("Mutate:fresh")).toBeInTheDocument();
   });
 });
 

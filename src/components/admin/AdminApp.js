@@ -1,5 +1,5 @@
 // src/components/admin/AdminApp.js
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { collection, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import {
   BarChart3,
@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import { db, isFirebaseAvailable } from "../../firebase";
+import { invalidateCatalogCache } from "../../hooks/useCatalog";
 import { recordAuditLog } from "../../utils/auditLog";
 import {
   reassignBookingBarber,
@@ -25,7 +26,6 @@ import DashboardShell from "../DashboardShell";
 import { Alert, Spinner } from "../ui";
 import AdminOverview from "./AdminOverview";
 import AdminAppointments from "./AdminAppointments";
-import AdminAnalytics from "./AdminAnalytics";
 import {
   AdminBarbers,
   AdminCustomers,
@@ -38,6 +38,8 @@ import {
   AdminOrders,
   AdminReviewsView,
 } from "./AdminOperations";
+
+const AdminAnalytics = lazy(() => import("./AdminAnalytics"));
 
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -82,6 +84,7 @@ export default function AdminApp() {
       return;
     }
     setError("");
+    invalidateCatalogCache();
     try {
       const [bSnap, cSnap, barSnap, sSnap, pSnap, oSnap, cbSnap, rSnap] =
         await Promise.all([
@@ -222,12 +225,14 @@ export default function AdminApp() {
             />
           )}
           {section === "analytics" && (
-            <AdminAnalytics
-              bookings={data.bookings}
-              orders={data.orders}
-              customers={data.customers}
-              barbers={data.barbers}
-            />
+            <Suspense fallback={<Spinner label="Loading analytics" />}>
+              <AdminAnalytics
+                bookings={data.bookings}
+                orders={data.orders}
+                customers={data.customers}
+                barbers={data.barbers}
+              />
+            </Suspense>
           )}
           {section === "customers" && (
             <AdminCustomers
