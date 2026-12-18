@@ -1,0 +1,297 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(userDocPath());
+    }
+
+    function userRole() {
+      return hasUserDoc() ? get(userDocPath()).data.role : null;
+    }
+
+    function isAdmin() {
+      return userRole() == 'admin';
+    }
+
+    function isBarber() {
+      return userRole() == 'barber';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAssignedBarber(bookingData) {
+      return isBarber() && (
+        bookingData.barberUid == request.auth.uid ||
+        bookingData.barber.uid == request.auth.uid ||
+        bookingData.barber.id == request.auth.uid
+      );
+    }
+
+    function slotMatchesBooking(slotId, bookingId, d) {
+      let slotPath = /databases/$(database)/documents/bookingSlots/$(slotId);
+      return slotId is string
+        && existsAfter(slotPath)
+        && getAfter(slotPath).data.bookingId == bookingId
+        && getAfter(slotPath).data.barberKey == d.barberKey
+        && getAfter(slotPath).data.date == d.date
+        && getAfter(slotPath).data.userId == d.userId;
+    }
+
+    function allBookingSlotsValid(bookingId, d) {
+      let n = d.slotIds.size();
+      return n >= 1
+        && n <= 6
+        && n * 30 >= d['service'].durationMin
+        && slotMatchesBooking(d.slotIds[0], bookingId, d)
+        && (n < 2 || slotMatchesBooking(d.slotIds[1], bookingId, d))
+        && (n < 3 || slotMatchesBooking(d.slotIds[2], bookingId, d))
+        && (n < 4 || slotMatchesBooking(d.slotIds[3], bookingId, d))
+        && (n < 5 || slotMatchesBooking(d.slotIds[4], bookingId, d))
+        && (n < 6 || slotMatchesBooking(d.slotIds[5], bookingId, d));
+    }
+
+    function servicePriceMatches(submittedPrice, storedPrice) {
+      return (storedPrice is number && submittedPrice == storedPrice)
+        || (storedPrice is string && submittedPrice == float(storedPrice.replace('[^0-9.]', '')));
+    }
+
+    function validNewBooking(bookingId) {
+      let d = request.resource.data;
+      let svcId = d['service'].id;
+      let svcPath = /databases/$(database)/documents/services/$(svcId);
+      let svc = get(svcPath).data;
+      return d.userId == request.auth.uid
+        && d.status == 'pending'
+        && d.date is string
+        && d.time is string
+        && d.barberKey is string
+        && d['service'] is map
+        && svcId is string
+        && svcId.size() > 0
+        && exists(svcPath)
+        && svc.get('active', true) == true
+        && svc.get('archived', false) == false
+        && d['service'].name == svc.name
+        && d['service'].duration == svc.duration
+        && d['service'].price is number
+        && d['service'].price >= 0
+        && servicePriceMatches(d['service'].price, svc.price)
+        && d['service'].durationMin is int
+        && d['service'].durationMin >= 5
+        && d['service'].durationMin <= 180
+        && svc.duration.matches('^' + string(d['service'].durationMin) + '([^0-9].*)?$')
+        && d.barber is map
+        && d.barber.name is string
+        && d.slotIds is list
+        && allBookingSlotsValid(bookingId, d);
+    }
+
+    function okItem(item, prod) {
+      return prod.get('active', true)
+        && item.name == prod.name
+        && item.price == prod.price
+        && item.quantity is int
+        && item.quantity >= 1
+        && item.quantity <= 50;
+    }
+
+    function validOrderItem(item) {
+      return item.productId is string
+        && okItem(item, get(/databases/$(database)/documents/products/$(item.productId)).data);
+    }
+
+    function checkOrderItems(d, items, n) {
+      return n >= 1
+        && n <= 10
+        && validOrderItem(items[0])
+        && (n < 2 || validOrderItem(items[1]))
+        && (n < 3 || validOrderItem(items[2]))
+        && (n < 4 || validOrderItem(items[3]))
+        && (n < 5 || validOrderItem(items[4]))
+        && (n < 6 || validOrderItem(items[5]))
+        && (n < 7 || validOrderItem(items[6]))
+        && (n < 8 || validOrderItem(items[7]))
+        && (n < 9 || validOrderItem(items[8]))
+        && (n < 10 || validOrderItem(items[9]))
+        && d.total == (
+          items[0].price * items[0].quantity
+          + (n < 2 ? 0 : items[1].price * items[1].quantity)
+          + (n < 3 ? 0 : items[2].price * items[2].quantity)
+          + (n < 4 ? 0 : items[3].price * items[3].quantity)
+          + (n < 5 ? 0 : items[4].price * items[4].quantity)
+          + (n < 6 ? 0 : items[5].price * items[5].quantity)
+          + (n < 7 ? 0 : items[6].price * items[6].quantity)
+          + (n < 8 ? 0 : items[7].price * items[7].quantity)
+          + (n < 9 ? 0 : items[8].price * items[8].quantity)
+          + (n < 10 ? 0 : items[9].price * items[9].quantity)
+        );
+    }
+
+    function validNewOrder() {
+      return request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.paymentStatus == 'unpaid'
+        && request.resource.data.items is list
+        && checkOrderItems(
+          request.resource.data,
+          request.resource.data.items,
+          request.resource.data.items.size()
+        );
+    }
+
+    // User profiles & roles
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      // Public registration may only create a 'customer' account
+      allow create: if isOwner(userId)
+        && request.resource.data.role == 'customer'
+        && request.resource.data.email is string
+        && request.resource.data.fullName is string;
+      // Customers/barbers cannot escalate or change their own role
+      allow update: if isAdmin()
+        || (isOwner(userId)
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['fullName', 'phone', 'updatedAt']));
+      allow delete: if isAdmin();
+    }
+
+    // Legacy customers collection (read-only migration support for existing accounts)
+    match /customers/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Public catalog collections
+    match /services/{serviceId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /barbers/{barberId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Appointments
+    match /bookings/{bookingId} {
+      allow read: if isSignedIn()
+        && (resource.data.userId == request.auth.uid
+            || isAssignedBarber(resource.data)
+            || isAdmin());
+      allow create: if isSignedIn() && validNewBooking(bookingId);
+      allow update: if isAdmin()
+        || (isAssignedBarber(resource.data)
+            && request.resource.data.status in ['pending', 'confirmed', 'completed', 'cancelled']
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'updatedAt']))
+        || (isSignedIn()
+            && resource.data.userId == request.auth.uid
+            && resource.data.status in ['pending', 'confirmed']
+            && request.resource.data.status == 'cancelled'
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'updatedAt']));
+      allow delete: if isAdmin();
+    }
+
+    // Atomic slot locks (30-min cells) tied 1:1 to a booking transaction
+    match /bookingSlots/{slotId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.bookingId is string
+        && request.resource.data.barberKey is string
+        && request.resource.data.date is string
+        && (
+          isAdmin()
+          || (
+            request.resource.data.userId == request.auth.uid
+            && existsAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId))
+            && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.userId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.barberKey == request.resource.data.barberKey
+            && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.date == request.resource.data.date
+            && slotId in getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.slotIds
+          )
+        );
+      allow update: if false;
+      allow delete: if isAdmin()
+        || (
+          isBarber()
+          && exists(/databases/$(database)/documents/bookings/$(resource.data.bookingId))
+          && isAssignedBarber(get(/databases/$(database)/documents/bookings/$(resource.data.bookingId)).data)
+        )
+        || (
+          isSignedIn()
+          && resource.data.userId == request.auth.uid
+          && (
+            !exists(/databases/$(database)/documents/bookings/$(resource.data.bookingId))
+            || getAfter(/databases/$(database)/documents/bookings/$(resource.data.bookingId)).data.status == 'cancelled'
+          )
+        );
+    }
+
+    // Customer reviews
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.rating is number
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.reviewText is string
+        && request.resource.data.reviewText.size() > 0;
+      allow update: if isAdmin()
+        || (isSignedIn()
+            && resource.data.userId == request.auth.uid
+            && request.resource.data.userId == resource.data.userId);
+      allow delete: if isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // Shop orders
+    match /orders/{orderId} {
+      allow read: if isSignedIn()
+        && (resource.data.customerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && validNewOrder();
+      allow update, delete: if isAdmin();
+    }
+
+    // Callback requests
+    match /callbackRequests/{requestId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isSignedIn()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.name is string
+        && request.resource.data.phone is string
+        && (request.resource.data.userId == null || request.resource.data.userId == request.auth.uid);
+    }
+
+    // Immutable admin activity audit trail
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.action is string;
+      allow update, delete: if false;
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

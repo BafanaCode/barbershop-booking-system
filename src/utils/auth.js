@@ -1,121 +1,73 @@
-import { auth, db } from '../firebase';
-import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+// src/utils/auth.js
+import { auth, db, isFirebaseAvailable } from "../firebase";
+import { signOut } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 
-// Get user role from Firestore
-export const getUserRole = async (uid) => {
+export const ROLE_HOME = {
+  customer: "/home",
+  barber: "/barber",
+  admin: "/admin",
+};
+
+export const homeForRole = (role) => ROLE_HOME[role] || "/login";
+
+/**
+ * Reads the profile that decides the user's role. `users/{uid}` is authoritative.
+ * Older customer accounts were written to `customers/{uid}`; they are still honoured
+ * (always as role "customer") so existing accounts keep working.
+ */
+export async function getUserData(uid) {
+  if (!isFirebaseAvailable || !db || !uid) return null;
   try {
-    const userDoc = await getDoc(doc(db, 'users', uid));
-    if (userDoc.exists()) {
-      return userDoc.data().role;
-    }
-    return null;
+    const snap = await getDoc(doc(db, "users", uid));
+    if (snap.exists()) return { ...snap.data(), _source: "users" };
   } catch (error) {
-    console.error('Error getting user role:', error);
-    return null;
+    console.error("Error reading users profile:", error);
   }
-};
-
-// Get user data from Firestore
-export const getUserData = async (uid) => {
   try {
-    const userDoc = await getDoc(doc(db, 'users', uid));
-    if (userDoc.exists()) {
-      return userDoc.data();
-    }
-    return null;
+    const legacy = await getDoc(doc(db, "customers", uid));
+    if (legacy.exists()) return { ...legacy.data(), role: "customer", _source: "customers" };
   } catch (error) {
-    console.error('Error getting user data:', error);
-    return null;
+    // Legacy collection may be unreadable under the new rules; that is fine.
   }
-};
+  return null;
+}
 
-// Role-based login function
-export const loginWithRole = async (email, password, expectedRole) => {
+export function clearUserLocalState() {
   try {
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
-    const user = userCredential.user;
-    
-    // Get user role from Firestore
-    const userRole = await getUserRole(user.uid);
-    
-    if (!userRole) {
-      await signOut(auth);
-      throw new Error('User role not found. Please contact administrator.');
-    }
-    
-    if (userRole !== expectedRole) {
-      await signOut(auth);
-      throw new Error(`Access denied. This login is for ${expectedRole}s only.`);
-    }
-    
-    return { user, role: userRole };
-  } catch (error) {
-    throw error;
+    ["selectedService", "confirmedBookingsAllBarbers", "currentBarber"].forEach(
+      (k) => localStorage.removeItem(k)
+    );
+  } catch {
+    // Ignore storage errors
   }
-};
+}
 
-// Customer login
-export const loginCustomer = async (email, password) => {
-  return await loginWithRole(email, password, 'customer');
-};
+export async function logout() {
+  clearUserLocalState();
+  if (auth) await signOut(auth);
+}
 
-// Barber login
-export const loginBarber = async (email, password) => {
-  return await loginWithRole(email, password, 'barber');
-};
-
-// Admin login
-export const loginAdmin = async (email, password) => {
-  return await loginWithRole(email, password, 'admin');
-};
-
-// Logout function
-export const logout = async () => {
-  try {
-    await signOut(auth);
-  } catch (error) {
-    console.error('Error signing out:', error);
-    throw error;
-  }
-};
-
-// Check if user is authenticated and has specific role
-export const checkUserRole = async (requiredRole) => {
-  const user = auth.currentUser;
-  if (!user) {
-    return false;
-  }
-  
-  const userRole = await getUserRole(user.uid);
-  return userRole === requiredRole;
-};
-
-// Get current user with role
-export const getCurrentUserWithRole = async () => {
-  const user = auth.currentUser;
-  if (!user) {
-    return null;
-  }
-  
-  const userData = await getUserData(user.uid);
-  return {
-    ...user,
-    role: userData?.role,
-    userData
-  };
-};
-
-// Role-based redirect paths
-export const getRedirectPath = (role) => {
-  switch (role) {
-    case 'customer':
-      return '/home';
-    case 'barber':
-      return '/barber-dashboard';
-    case 'admin':
-      return '/admin-dashboard';
+export function friendlyAuthError(err) {
+  switch (err?.code) {
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+    case "auth/invalid-login-credentials":
+      return "The email or password is incorrect.";
+    case "auth/invalid-email":
+      return "Enter a valid email address.";
+    case "auth/too-many-requests":
+      return "Too many attempts. Wait a few minutes or reset your password.";
+    case "auth/user-disabled":
+      return "This account has been disabled. Please contact BarberZ.";
+    case "auth/email-already-in-use":
+      return "An account with this email already exists. Try signing in.";
+    case "auth/weak-password":
+      return "Choose a stronger password of at least 8 characters.";
+    case "auth/network-request-failed":
+      return "Network problem. Check your connection and try again.";
     default:
-      return '/login';
+      return err?.message || "Something went wrong. Please try again.";
   }
-};
+}

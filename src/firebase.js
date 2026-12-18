@@ -1,82 +1,66 @@
 // src/firebase.js
-import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+// Firebase is configured exclusively from REACT_APP_FIREBASE_* environment variables.
+// Authentication uses browserSessionPersistence so sessions persist across refreshes
+// within an active tab/session but do not silently carry over across new browser sessions.
+import { getApp, getApps, initializeApp } from "firebase/app";
+import {
+  browserSessionPersistence,
+  getAuth,
+  initializeAuth,
+  setPersistence,
+} from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
-import {
-  mockServices,
-  mockBarbers,
-  mockTimeSlots,
-  mockUserData,
-  mockBookings,
-  mockReviews,
-} from "./utils/mockData";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDbZIJbPhk5hv4s0Ld9s13tONNoI3J0I3A",
-  authDomain: "barberz-eaaa8.firebaseapp.com",
-  projectId: "barberz-eaaa8",
-  storageBucket: "barberz-eaaa8.appspot.com",
-  messagingSenderId: "627994985508",
-  appId: "1:627994985508:web:287e503171440f6d9044b1",
-  measurementId: "G-60RZGFZD6P",
+  apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
+  authDomain: process.env.REACT_APP_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.REACT_APP_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.REACT_APP_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.REACT_APP_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.REACT_APP_FIREBASE_APP_ID,
+  measurementId: process.env.REACT_APP_FIREBASE_MEASUREMENT_ID,
 };
 
-let app;
-let auth;
-let db;
-let storage;
-let isFirebaseAvailable = true;
+const hasRequiredConfig = Boolean(
+  firebaseConfig.apiKey &&
+    firebaseConfig.authDomain &&
+    firebaseConfig.projectId &&
+    firebaseConfig.appId
+);
 
-try {
-  app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
-  db = getFirestore(app);
-  storage = getStorage(app);
-} catch (error) {
-  console.error("Firebase initialization error:", error);
-  isFirebaseAvailable = false;
-}
+let app = null;
+let auth = null;
+let db = null;
+let storage = null;
+let isFirebaseAvailable = false;
 
-// Helper function to get mock data when Firebase is unavailable
-export const getMockData = (type) => {
-  switch (type) {
-    case "services":
-      return mockServices;
-    case "barbers":
-      return mockBarbers;
-    case "bookings":
-      return mockBookings;
-    case "timeSlots":
-      return mockTimeSlots;
-    case "userData":
-      return mockUserData;
-    case "reviews":
-      return mockReviews;
-    case "users":
-      return [
-        {
-          id: "user1",
-          name: "John Smith",
-          email: "john@example.com",
-          createdAt: new Date(2023, 0, 15),
-        },
-        {
-          id: "user2", 
-          name: "Robert Davis",
-          email: "robert@example.com",
-          createdAt: new Date(2023, 1, 20),
-        },
-        {
-          id: "user3",
-          name: "Michael Wilson", 
-          email: "michael@example.com",
-          createdAt: new Date(2023, 2, 10),
-        },
-      ];
-    default:
-      return [];
+if (hasRequiredConfig) {
+  try {
+    const alreadyInitialized = getApps().length > 0;
+    app = alreadyInitialized ? getApp() : initializeApp(firebaseConfig);
+
+    if (alreadyInitialized) {
+      auth = getAuth(app);
+      setPersistence(auth, browserSessionPersistence).catch((err) => {
+        console.warn("Could not enforce session persistence:", err);
+      });
+    } else {
+      auth = initializeAuth(app, {
+        persistence: browserSessionPersistence,
+      });
+    }
+
+    db = getFirestore(app);
+    storage = getStorage(app);
+    isFirebaseAvailable = true;
+  } catch (error) {
+    console.error("Firebase initialization error:", error);
   }
-};
+} else {
+  console.warn(
+    "Firebase environment variables are missing. Compare .env with .env.example."
+  );
+}
 
 export { auth, db, storage, isFirebaseAvailable };

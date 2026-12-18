@@ -1,116 +1,87 @@
-import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from './firebase';
-import { getCurrentUserWithRole } from './utils/auth';
+// src/App.js
+import React from "react";
+import { BrowserRouter as Router, Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "./context/AuthContext";
+import { homeForRole } from "./utils/auth";
+import { Spinner } from "./components/ui";
+import PublicHome from "./components/PublicHome";
+import { Login, Signup, StaffLogin } from "./components/auth/AuthPages";
+import CustomerPortal from "./components/customer/CustomerPortal";
+import BarberApp from "./components/barber/BarberApp";
+import AdminApp from "./components/admin/AdminApp";
 
-// Import components
-import Home from './components/Home';
-import MainLogin from './components/MainLogin';
-import Login from './components/Login';
-import BarberLogin from './components/BarberLogin';
-import AdminLogin from './components/AdminLogin';
-import Signup from './components/Signup';
-import BarberDashboard from './components/BarberDashboard';
-import AdminDashboard from './components/AdminDashboard';
-import CallShop from './components/CallShop';
-
-// Protected Route Component
-function ProtectedRoute({ children, requiredRole, redirectTo = '/login' }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [authorized, setAuthorized] = useState(false);
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const userWithRole = await getCurrentUserWithRole();
-        if (userWithRole) {
-          setUser(userWithRole);
-          if (!requiredRole || userWithRole.role === requiredRole) {
-            setAuthorized(true);
-          }
-        }
-      } catch (error) {
-        console.error('Auth check failed:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    checkAuth();
-  }, [requiredRole]);
+function RequireRole({ role: requiredRole, loginPath = "/login", children }) {
+  const { loading, user, role } = useAuth();
 
   if (loading) {
-    return <div className="loading-indicator">Loading...</div>;
+    return (
+      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}>
+        <Spinner label="Verifying session" />
+      </div>
+    );
   }
 
   if (!user) {
-    return <Navigate to={redirectTo} replace />;
+    return <Navigate to={loginPath} replace />;
   }
 
-  if (requiredRole && !authorized) {
-    // Redirect based on user role
-    const roleRedirects = {
-      customer: '/home',
-      barber: '/barber-dashboard',
-      admin: '/admin-dashboard'
-    };
-    return <Navigate to={roleRedirects[user.role] || '/login'} replace />;
+  if (!role) {
+    return <Navigate to={loginPath} replace />;
   }
 
-  return children;
+  if (requiredRole && role !== requiredRole) {
+    return <Navigate to={homeForRole(role)} replace />;
+  }
+
+  return <React.Fragment key={user.uid}>{children}</React.Fragment>;
 }
 
-function App() {
+export default function App() {
   return (
     <Router>
-      <div className="App">
-        <Routes>
-          {/* Public Routes */}
-          <Route path="/" element={<MainLogin />} />
-          <Route path="/main-login" element={<MainLogin />} />
-          
-          {/* Authentication Routes */}
-          <Route path="/login" element={<Login />} />
-          <Route path="/barber-login" element={<BarberLogin />} />
-          <Route path="/admin-login" element={<AdminLogin />} />
-          <Route path="/signup" element={<Signup />} />
-          
-          {/* FIXED: Customer Routes - Now using Home component as parent */}
-          <Route path="/home" element={
-            <ProtectedRoute requiredRole="customer">
-              <Home />
-            </ProtectedRoute>
-          } />
-          
-          {/* NEW: Call Shop Route */}
-          <Route path="/call-shop" element={
-            <ProtectedRoute requiredRole="customer">
-              <CallShop />
-            </ProtectedRoute>
-          } />
-          
-          {/* Protected Barber Routes */}
-          <Route path="/barber-dashboard" element={
-            <ProtectedRoute requiredRole="barber">
-              <BarberDashboard />
-            </ProtectedRoute>
-          } />
-          
-          {/* Protected Admin Routes */}
-          <Route path="/admin-dashboard" element={
-            <ProtectedRoute requiredRole="admin">
-              <AdminDashboard />
-            </ProtectedRoute>
-          } />
-          
-          {/* Catch all route */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </div>
+      <Routes>
+        <Route path="/" element={<PublicHome />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/staff" element={<StaffLogin />} />
+        <Route path="/signup" element={<Signup />} />
+
+        {/* Legacy auth/portal redirects */}
+        <Route path="/main-login" element={<Navigate to="/login" replace />} />
+        <Route path="/barber-login" element={<Navigate to="/staff" replace />} />
+        <Route path="/admin-login" element={<Navigate to="/staff" replace />} />
+        <Route path="/barber-dashboard" element={<Navigate to="/barber" replace />} />
+        <Route path="/admin-dashboard" element={<Navigate to="/admin" replace />} />
+        <Route path="/admin/reviews" element={<Navigate to="/admin" replace />} />
+        <Route path="/call-shop" element={<Navigate to="/home" replace />} />
+        <Route path="/find-location" element={<Navigate to="/home" replace />} />
+
+        <Route
+          path="/home"
+          element={
+            <RequireRole role="customer" loginPath="/login">
+              <CustomerPortal />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/barber"
+          element={
+            <RequireRole role="barber" loginPath="/staff">
+              <BarberApp />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <RequireRole role="admin" loginPath="/staff">
+              <AdminApp />
+            </RequireRole>
+          }
+        />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </Router>
   );
 }
-
-export default App;
