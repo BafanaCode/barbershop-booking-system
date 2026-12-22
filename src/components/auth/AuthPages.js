@@ -39,7 +39,10 @@ function AuthLayout({ children, quote }) {
       </div>
       <div className="auth__panel">
         <div className="auth__box">
-          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+          <div className="auth__top">
+            <Link to="/" className="auth__back">
+              <Icon as={ArrowLeft} size={16} /> Back to website
+            </Link>
             <ThemeToggle compact />
           </div>
           {children}
@@ -193,9 +196,6 @@ function SignInForm({ staff }) {
 
   return (
     <>
-      <Link to="/" className="auth__back">
-        <Icon as={ArrowLeft} size={16} /> Back to website
-      </Link>
       <h1>{staff ? "Staff sign in" : "Welcome back"}</h1>
       <p>
         {staff
@@ -367,9 +367,6 @@ export function Signup() {
 
   return (
     <AuthLayout quote="Create an account to book your next visit.">
-      <Link to="/" className="auth__back">
-        <Icon as={ArrowLeft} size={16} /> Back to website
-      </Link>
       <h1>Create your account</h1>
       <p>Book appointments, track your visits and order products.</p>
       <Alert tone="error">{error}</Alert>

@@ -4,9 +4,9 @@ import { BrowserRouter as Router, Navigate, Route, Routes } from "react-router-d
 import { useAuth } from "./context/AuthContext";
 import { homeForRole } from "./utils/auth";
 import { Spinner } from "./components/ui";
-import PublicHome from "./components/PublicHome";
 import { Login, Signup, StaffLogin } from "./components/auth/AuthPages";
 
+const PublicHome = lazy(() => import("./components/PublicHome"));
 const CustomerPortal = lazy(() => import("./components/customer/CustomerPortal"));
 const BarberApp = lazy(() => import("./components/barber/BarberApp"));
 const AdminApp = lazy(() => import("./components/admin/AdminApp"));

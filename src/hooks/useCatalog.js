@@ -7,8 +7,13 @@ import { normalizeKey, parseDurationMinutes } from "../utils/bookingUtils";
 import { parseAmount } from "../utils/currency";
 import { serviceImage } from "../utils/images";
 
-const CACHE_TTL_MS = 60 * 1000;
+const CACHE_TTL_MS = 5 * 60 * 1000;
 const cache = {
+  services: null,
+  barbers: null,
+  reviews: null,
+};
+const inflight = {
   services: null,
   barbers: null,
   reviews: null,
@@ -18,6 +23,9 @@ export function invalidateCatalogCache() {
   cache.services = null;
   cache.barbers = null;
   cache.reviews = null;
+  inflight.services = null;
+  inflight.barbers = null;
+  inflight.reviews = null;
 }
 
 function isFresh(entry) {
@@ -66,21 +74,28 @@ export function useServices() {
   useEffect(() => {
     if (isFresh(cache.services)) return undefined;
     let alive = true;
-    (async () => {
-      let docs = [];
-      let error = "";
-      if (isFirebaseAvailable && db) {
-        try {
-          const snap = await getDocs(collection(db, "services"));
-          docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        } catch (e) {
-          error = "Could not load live service prices.";
+    if (!inflight.services) {
+      inflight.services = (async () => {
+        let docs = [];
+        let error = "";
+        if (isFirebaseAvailable && db) {
+          try {
+            const snap = await getDocs(collection(db, "services"));
+            docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          } catch (e) {
+            error = "Could not load live service prices.";
+          }
         }
-      }
-      const merged = mergeServices(docs);
-      if (!error) cache.services = { data: merged, ts: Date.now() };
-      if (alive) setState({ services: merged, loading: false, error });
-    })();
+        const merged = mergeServices(docs);
+        if (!error) cache.services = { data: merged, ts: Date.now() };
+        return { services: merged, error };
+      })().finally(() => {
+        inflight.services = null;
+      });
+    }
+    inflight.services.then(({ services, error }) => {
+      if (alive) setState({ services, loading: false, error });
+    });
     return () => {
       alive = false;
     };
@@ -99,39 +114,41 @@ export function useBarbers() {
   useEffect(() => {
     if (isFresh(cache.barbers)) return undefined;
     let alive = true;
-    (async () => {
-      if (!isFirebaseAvailable || !db) {
-        if (alive) {
-          setState({ barbers: [], loading: false, error: "Barber list unavailable." });
+    if (!inflight.barbers) {
+      inflight.barbers = (async () => {
+        if (!isFirebaseAvailable || !db) {
+          return { barbers: [], error: "Barber list unavailable." };
         }
-        return;
-      }
-      try {
-        const snap = await getDocs(collection(db, "barbers"));
-        const barbers = snap.docs
-          .map((d) => {
-            const r = d.data();
-            return {
-              id: d.id,
-              uid: r.uid || null,
-              key: r.uid || d.id,
-              name: r.name,
-              specialty: r.specialty || "",
-              experience: r.experience || "",
-              rating: typeof r.rating === "number" ? r.rating : null,
-              email: r.email || "",
-              active: r.active !== false,
-            };
-          })
-          .filter((b) => b.name && b.active !== false);
-        cache.barbers = { data: barbers, ts: Date.now() };
-        if (alive) setState({ barbers, loading: false, error: "" });
-      } catch (e) {
-        if (alive) {
-          setState({ barbers: [], loading: false, error: "Could not load barbers." });
+        try {
+          const snap = await getDocs(collection(db, "barbers"));
+          const barbers = snap.docs
+            .map((d) => {
+              const r = d.data();
+              return {
+                id: d.id,
+                uid: r.uid || null,
+                key: r.uid || d.id,
+                name: r.name,
+                specialty: r.specialty || "",
+                experience: r.experience || "",
+                rating: typeof r.rating === "number" ? r.rating : null,
+                email: r.email || "",
+                active: r.active !== false,
+              };
+            })
+            .filter((b) => b.name && b.active !== false);
+          cache.barbers = { data: barbers, ts: Date.now() };
+          return { barbers, error: "" };
+        } catch (e) {
+          return { barbers: [], error: "Could not load barbers." };
         }
-      }
-    })();
+      })().finally(() => {
+        inflight.barbers = null;
+      });
+    }
+    inflight.barbers.then(({ barbers, error }) => {
+      if (alive) setState({ barbers, loading: false, error });
+    });
     return () => {
       alive = false;
     };
@@ -168,22 +185,28 @@ export function useReviews() {
   useEffect(() => {
     if (isFresh(cache.reviews)) return undefined;
     let alive = true;
-    (async () => {
-      if (!isFirebaseAvailable || !db) {
-        if (alive) setState({ reviews: [], loading: false });
-        return;
-      }
-      try {
-        const snap = await getDocs(collection(db, "reviews"));
-        const reviews = snap.docs
-          .map((d) => mapReview({ id: d.id, ...d.data() }))
-          .sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0));
-        cache.reviews = { data: reviews, ts: Date.now() };
-        if (alive) setState({ reviews, loading: false });
-      } catch (e) {
-        if (alive) setState({ reviews: [], loading: false });
-      }
-    })();
+    if (!inflight.reviews) {
+      inflight.reviews = (async () => {
+        if (!isFirebaseAvailable || !db) {
+          return [];
+        }
+        try {
+          const snap = await getDocs(collection(db, "reviews"));
+          const reviews = snap.docs
+            .map((d) => mapReview({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0));
+          cache.reviews = { data: reviews, ts: Date.now() };
+          return reviews;
+        } catch (e) {
+          return [];
+        }
+      })().finally(() => {
+        inflight.reviews = null;
+      });
+    }
+    inflight.reviews.then((reviews) => {
+      if (alive) setState({ reviews, loading: false });
+    });
     return () => {
       alive = false;
     };

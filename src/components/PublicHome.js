@@ -1,8 +1,6 @@
 // src/components/PublicHome.js
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
-import L from "leaflet";
 import {
   ArrowRight,
   Calendar,
@@ -33,18 +31,14 @@ import {
   ThemeToggle,
 } from "./ui";
 
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
-  iconUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
-  shadowUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
-});
+const VisitMap = lazy(() => import("./VisitMap"));
 
 export default function PublicHome() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [showMap, setShowMap] = useState(
+    () => typeof IntersectionObserver === "undefined"
+  );
+  const mapHostRef = useRef(null);
   const { user, role } = useAuth();
   const { services, loading: svcLoading } = useServices();
   const { barbers, loading: barbersLoading } = useBarbers();
@@ -54,12 +48,29 @@ export default function PublicHome() {
     document.title = "BarberZ | Precision Grooming & Appointment Booking";
   }, []);
 
+  useEffect(() => {
+    if (showMap || !mapHostRef.current || typeof IntersectionObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShowMap(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "350px" }
+    );
+    observer.observe(mapHostRef.current);
+    return () => observer.disconnect();
+  }, [showMap]);
+
   const portalPath = user && role ? homeForRole(role) : "/login";
   const ctaLabel = user && role ? "Open portal" : "Book appointment";
   const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${SHOP_INFO.lat},${SHOP_INFO.lng}`;
 
   return (
-    <div>
+    <div className="bz-public">
       <header className="site-header">
         <div className="container site-header__in">
           <Logo light />
@@ -83,12 +94,26 @@ export default function PublicHome() {
             <a href="#visit" onClick={() => setMenuOpen(false)}>
               Location
             </a>
+            {!user && (
+              <Link
+                to="/login"
+                className="site-nav__mobile-only"
+                onClick={() => setMenuOpen(false)}
+              >
+                Sign in
+              </Link>
+            )}
           </nav>
 
           <div className="site-header__cta">
             <ThemeToggle light compact />
             {!user && (
-              <LinkButton to="/login" variant="light" size="sm">
+              <LinkButton
+                to="/login"
+                variant="light"
+                size="sm"
+                className="site-header__signin"
+              >
                 Sign in
               </LinkButton>
             )}
@@ -115,6 +140,8 @@ export default function PublicHome() {
             alt="BarberZ barbershop interior with leather chairs and warm lighting"
             className="hero__img"
             loading="eager"
+            fetchPriority="high"
+            decoding="async"
           />
         <div className="container hero__in">
           <span className="eyebrow eyebrow--light">
@@ -371,25 +398,34 @@ export default function PublicHome() {
               </div>
             </div>
 
-            <div className="visit__map">
-              <MapContainer
-                center={[SHOP_INFO.lat, SHOP_INFO.lng]}
-                zoom={15}
-                style={{ height: "100%", minHeight: 380, width: "100%" }}
-                scrollWheelZoom={false}
-              >
-                <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
-                <Marker position={[SHOP_INFO.lat, SHOP_INFO.lng]}>
-                  <Popup>
-                    <strong>{SHOP_INFO.name}</strong>
-                    <br />
-                    {SHOP_INFO.shortAddress}
-                  </Popup>
-                </Marker>
-              </MapContainer>
+            <div className="visit__map" ref={mapHostRef}>
+              {showMap ? (
+                <Suspense
+                  fallback={
+                    <div
+                      style={{
+                        minHeight: 380,
+                        display: "grid",
+                        placeItems: "center",
+                      }}
+                    >
+                      <Spinner label="Loading map" />
+                    </div>
+                  }
+                >
+                  <VisitMap />
+                </Suspense>
+              ) : (
+                <div
+                  style={{
+                    minHeight: 380,
+                    display: "grid",
+                    placeItems: "center",
+                  }}
+                >
+                  <Spinner label="Loading map" />
+                </div>
+              )}
             </div>
           </div>
         </div>
